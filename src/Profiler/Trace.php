@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace BuronDigital\DeserializingConnection\Profiler;
 
+/**
+ * @internal
+ */
 interface Trace
 {
     public function recordRawResult(mixed $rawResult): void;

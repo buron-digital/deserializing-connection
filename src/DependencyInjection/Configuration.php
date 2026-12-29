@@ -7,6 +7,9 @@ namespace BuronDigital\DeserializingConnection\DependencyInjection;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
+/**
+ * @internal
+ */
 final readonly class Configuration implements ConfigurationInterface
 {
     #[\Override]

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace BuronDigital\DeserializingConnection\Profiler\Exception;
 
 /**
+ * @internal
+ *
  * @psalm-immutable
  */
 final class QueryCouldNotBeRendered extends \RuntimeException

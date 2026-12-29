@@ -15,6 +15,8 @@ use Doctrine\DBAL\Types\Type;
  * The query is parsed with the same parser that is used by Doctrine DBAL to expand the parameters. Therefore, string literals, comments,
  * casts (::) and escaped question marks (??) are handled the same way as when the query is executed. PDO also handles escaped question
  * marks in queries without parameters, therefore every query is parsed.
+ *
+ * @internal
  */
 final readonly class RunnableQueryRenderer
 {

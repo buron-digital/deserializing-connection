@@ -8,6 +8,8 @@ namespace BuronDigital\DeserializingConnection\Profiler;
  * Holds the data of every step of a single usage. The duration of every step is measured from the end of the previous step (or the start
  * of the trace for the raw result, which is the query duration). The durations are stored in nanoseconds and only converted when
  * displayed.
+ *
+ * @internal
  */
 final class ProfilingTrace implements Trace
 {

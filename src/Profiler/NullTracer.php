@@ -6,6 +6,8 @@ namespace BuronDigital\DeserializingConnection\Profiler;
 
 /**
  * Used when the profiler isn't available (e.g. in production).
+ *
+ * @internal
  */
 final readonly class NullTracer implements Tracer
 {

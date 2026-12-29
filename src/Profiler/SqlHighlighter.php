@@ -10,6 +10,8 @@ use Doctrine\SqlFormatter\SqlFormatter;
 /**
  * Highlights the query with the same CSS classes as the Doctrine profiler panel. Only highlights the query and keeps the original
  * formatting.
+ *
+ * @internal
  */
 final readonly class SqlHighlighter
 {
