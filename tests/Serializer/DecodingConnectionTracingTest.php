@@ -9,6 +9,7 @@ use BuronDigital\DeserializingConnection\Profiler\ProfilingTracer;
 use BuronDigital\DeserializingConnection\Profiler\RunnableQueryRenderer;
 use BuronDigital\DeserializingConnection\Profiler\Trace;
 use BuronDigital\DeserializingConnection\Test\ConnectionTestCase;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -181,6 +182,86 @@ final class DecodingConnectionTracingTest extends ConnectionTestCase
                 'b' => ['key' => 'b', 'ids' => [2]],
             ],
         ], $trace->stages);
+    }
+
+    #[Test]
+    public function iterate_associative_yields_decoded_rows_and_uses_existing_trace(): void
+    {
+        // -- Arrange
+        $sql = <<<'SQL'
+            SELECT *
+            FROM (VALUES ('a', '[1]'), ('b', '[2]'), ('c', '[3]')) AS t(key, ids)
+            WHERE key IN (:keys)
+            SQL;
+        $trace = $this->tracer->startTrace(__METHOD__, $sql, [], [], []);
+
+        // -- Act
+        $rows = $this->decodingConnection->iterateAssociative(
+            sql: $sql,
+            parameters: [
+                'keys' => ['a', 'b'],
+            ],
+            parameterTypes: [
+                'keys' => ArrayParameterType::STRING,
+            ],
+            decoderTypes: [
+                'ids' => DTO\DecoderType::JSON,
+            ],
+            trace: $trace,
+        );
+
+        // -- Assert
+        self::assertSame([
+            ['key' => 'a', 'ids' => [1]],
+            ['key' => 'b', 'ids' => [2]],
+        ], iterator_to_array($rows));
+
+        self::assertSame([
+            ProfilingTrace::STAGE_RAW => [
+                ['key' => 'a', 'ids' => '[1]'],
+                ['key' => 'b', 'ids' => '[2]'],
+            ],
+            ProfilingTrace::STAGE_DECODED => [
+                ['key' => 'a', 'ids' => [1]],
+                ['key' => 'b', 'ids' => [2]],
+            ],
+        ], $this->onlyTrace()->stages);
+    }
+
+    #[Test]
+    public function iterate_associative_without_result_is_traced(): void
+    {
+        // -- Arrange
+        $sql = 'SELECT 1 AS id WHERE false';
+        $trace = $this->tracer->startTrace(__METHOD__, $sql, [], [], []);
+
+        // -- Act
+        $rows = iterator_to_array($this->decodingConnection->iterateAssociative($sql, [], [], [], $trace));
+
+        // -- Assert
+        self::assertSame([], $rows);
+        self::assertSame([
+            ProfilingTrace::STAGE_RAW => [],
+        ], $this->onlyTrace()->stages);
+    }
+
+    /**
+     * The time in which the generator is paused must not be part of the duration of any stage.
+     */
+    #[Test]
+    public function iterate_associative_measures_only_processing_of_rows(): void
+    {
+        // -- Arrange
+        $sql = 'SELECT * FROM (VALUES (1), (2)) AS t(id)';
+        $trace = $this->tracer->startTrace(__METHOD__, $sql, [], [], []);
+
+        // -- Act
+        foreach ($this->decodingConnection->iterateAssociative($sql, [], [], [], $trace) as $row) {
+            usleep(100_000);
+        }
+
+        // -- Assert
+        self::assertLessThan(100_000_000, array_sum($this->onlyTrace()->stageDurationsInNanoseconds));
     }
 
     #[Test]
