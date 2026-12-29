@@ -848,6 +848,40 @@ final class DecodingConnectionTest extends ConnectionTestCase
         ];
     }
 
+    /**
+     * The float has more digits than the default precision of PHP, which is used when a float is converted to a string.
+     */
+    #[Test]
+    #[DataProvider('decodeValueWithMatchingTypeDataProvider')]
+    public function decode_value_keeps_values_that_already_have_the_correct_type(
+        mixed $value,
+        DTO\DecoderType $decoderType,
+    ): void {
+        // -- Act & Assert
+        self::assertSame($value, DecodingConnection::decodeValue($value, $decoderType));
+    }
+
+    /**
+     * @return array<string, array{
+     *   0: mixed,
+     *   1: DTO\DecoderType,
+     * }>
+     */
+    public static function decodeValueWithMatchingTypeDataProvider(): array
+    {
+        return [
+            'true' => [true, DTO\DecoderType::BOOL],
+            'false' => [false, DTO\DecoderType::BOOL],
+            'nullable true' => [true, DTO\DecoderType::NULLABLE_BOOL],
+            'nullable false' => [false, DTO\DecoderType::NULLABLE_BOOL],
+            'int' => [5, DTO\DecoderType::INT],
+            'nullable int' => [5, DTO\DecoderType::NULLABLE_INT],
+            'float' => [1.2345678901234567, DTO\DecoderType::FLOAT],
+            'nullable float' => [1.2345678901234567, DTO\DecoderType::NULLABLE_FLOAT],
+            'infinity' => [INF, DTO\DecoderType::FLOAT],
+        ];
+    }
+
     #[Test]
     public function decode_item_works(): void
     {

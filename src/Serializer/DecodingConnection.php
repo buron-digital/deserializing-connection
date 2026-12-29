@@ -383,7 +383,7 @@ final readonly class DecodingConnection
      *
      * @param array<string, DTO\DecoderType> $decoderTypes
      *
-     * @return list<array{key: string, levels: non-empty-list<string>, decoderType: DTO\DecoderType}>
+     * @return list<array{key: string, levels: non-empty-list<string>, isNested: bool, decoderType: DTO\DecoderType}>
      */
     private static function decoderTypeLevels(array $decoderTypes): array
     {
@@ -394,6 +394,7 @@ final readonly class DecodingConnection
             $decoderTypeLevels[] = [
                 'key' => $resultTransformerKey->value,
                 'levels' => explode('.', $resultTransformerKey->value),
+                'isNested' => str_contains($resultTransformerKey->value, '.'),
                 'decoderType' => $decoderType,
             ];
         }
@@ -407,8 +408,10 @@ final readonly class DecodingConnection
     }
 
     /**
-     * @param array<string, mixed>                                                                   $item
-     * @param list<array{key: string, levels: non-empty-list<string>, decoderType: DTO\DecoderType}> $decoderTypeLevels
+     * Most decoder types target a value on the first level. Those are decoded directly, as going through the levels is considerably slower.
+     *
+     * @param array<string, mixed>                                                                                   $item
+     * @param list<array{key: string, levels: non-empty-list<string>, isNested: bool, decoderType: DTO\DecoderType}> $decoderTypeLevels
      *
      * @psalm-suppress ReferenceConstraintViolation Only values are replaced, the keys of the item stay the same
      */
@@ -417,6 +420,15 @@ final readonly class DecodingConnection
         array $decoderTypeLevels,
     ): void {
         foreach ($decoderTypeLevels as $decoderTypeLevel) {
+            if (!$decoderTypeLevel['isNested']) {
+                $key = $decoderTypeLevel['key'];
+                if (array_key_exists($key, $item)) {
+                    $item[$key] = self::decodeValue($item[$key], $decoderTypeLevel['decoderType']);
+                }
+
+                continue;
+            }
+
             self::decodeRecursive(
                 data: $item,
                 key: $decoderTypeLevel['key'],
@@ -491,22 +503,35 @@ final readonly class DecodingConnection
         );
     }
 
+    /**
+     * Values that already have the correct type are returned as they are. This isn't only faster, but also keeps the full precision of a
+     * float, as filter_var converts it to a string first.
+     */
     public static function decodeValue(
         mixed $value,
         DTO\DecoderType $decoderType,
     ): mixed {
         return match ($decoderType) {
-            DTO\DecoderType::BOOL => filter_var($value, FILTER_VALIDATE_BOOL),
-            DTO\DecoderType::NULLABLE_BOOL => $value === null
-                ? null
+            DTO\DecoderType::BOOL => is_bool($value)
+                ? $value
                 : filter_var($value, FILTER_VALIDATE_BOOL),
-            DTO\DecoderType::INT => filter_var($value, FILTER_VALIDATE_INT),
-            DTO\DecoderType::NULLABLE_INT => $value === null
-                ? null
+            DTO\DecoderType::NULLABLE_BOOL => $value === null
+                || is_bool($value)
+                ? $value
+                : filter_var($value, FILTER_VALIDATE_BOOL),
+            DTO\DecoderType::INT => is_int($value)
+                ? $value
                 : filter_var($value, FILTER_VALIDATE_INT),
-            DTO\DecoderType::FLOAT => filter_var($value, FILTER_VALIDATE_FLOAT),
+            DTO\DecoderType::NULLABLE_INT => $value === null
+                || is_int($value)
+                ? $value
+                : filter_var($value, FILTER_VALIDATE_INT),
+            DTO\DecoderType::FLOAT => is_float($value)
+                ? $value
+                : filter_var($value, FILTER_VALIDATE_FLOAT),
             DTO\DecoderType::NULLABLE_FLOAT => $value === null
-                ? null
+                || is_float($value)
+                ? $value
                 : filter_var($value, FILTER_VALIDATE_FLOAT),
             DTO\DecoderType::JSON => json_decode(
                 $value,
