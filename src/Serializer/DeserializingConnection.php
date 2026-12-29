@@ -457,13 +457,16 @@ final readonly class DeserializingConnection
                 trace: $trace,
             );
 
-            foreach ($result as &$resultItem) {
-                $this->resultTransformerRunner->runTransformations(
-                    result: $resultItem,
-                    resultTransformers: $resultTransformerDTOs,
-                );
+            // Without result transformers, there is no need to iterate through all rows.
+            if ($resultTransformers !== []) {
+                foreach ($result as &$resultItem) {
+                    $this->resultTransformerRunner->runTransformations(
+                        result: $resultItem,
+                        resultTransformers: $resultTransformerDTOs,
+                    );
+                }
+                unset($resultItem);
             }
-            unset($resultItem);
 
             $trace->recordTransformedResult($result);
 
@@ -540,13 +543,16 @@ final readonly class DeserializingConnection
                 trace: $trace,
             );
 
-            foreach ($result as &$resultItem) {
-                $this->resultTransformerRunner->runTransformations(
-                    result: $resultItem,
-                    resultTransformers: $resultTransformerDTOs,
-                );
+            // Without result transformers, there is no need to iterate through all rows.
+            if ($resultTransformers !== []) {
+                foreach ($result as &$resultItem) {
+                    $this->resultTransformerRunner->runTransformations(
+                        result: $resultItem,
+                        resultTransformers: $resultTransformerDTOs,
+                    );
+                }
+                unset($resultItem);
             }
-            unset($resultItem);
 
             $trace->recordTransformedResult($result);
 
