@@ -15,6 +15,8 @@ use Symfony\Component\VarDumper\Cloner\Data;
  * The traces are collected late, so that usages after the response was created (e.g. in streamed responses) are included as well. The
  * query is highlighted when collecting, as the highlighting is done in PHP.
  *
+ * @internal
+ *
  * @psalm-type TraceData = array{
  *   method: string,
  *   sql: string,
