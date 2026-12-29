@@ -346,6 +346,47 @@ final readonly class DecodingConnection
     }
 
     /**
+     * Fetches and decodes the rows one after another while the generator is consumed, instead of all at once. The query is only executed
+     * when the generator is consumed. Exceptions aren't recorded in the trace, as this is done by the method that started it.
+     *
+     * @param list<mixed>|array<string, mixed>                                        $parameters
+     * @param array<int<0, max>|string, ArrayParameterType|ParameterType|Type|string> $parameterTypes
+     * @param array<string, DTO\DecoderType>                                          $decoderTypes
+     *
+     * @return \Generator<int, array<string, mixed>>
+     *
+     * @internal
+     */
+    #[\NoDiscard('as the query is only executed when the generator is consumed')]
+    public function iterateAssociative(
+        string $sql,
+        array $parameters,
+        array $parameterTypes,
+        array $decoderTypes,
+        Trace $trace,
+    ): \Generator {
+        $decoderTypeLevels = self::decoderTypeLevels($decoderTypes);
+
+        /** @var \Traversable<int, array<string, mixed>> $rows */
+        $rows = $this->connection->iterateAssociative($sql, $parameters, $parameterTypes);
+
+        // The query is already executed at this point. It's recorded without rows, so that it's also part of the trace when there are none.
+        $trace->recordRawResult([]);
+
+        foreach ($rows as $row) {
+            $trace->addRawItem($row);
+
+            self::decodeItemWithLevels($row, $decoderTypeLevels);
+
+            $trace->addDecodedItem($row);
+
+            yield $row;
+
+            $trace->startItemDenormalization();
+        }
+    }
+
+    /**
      * @param array<int, array<string, mixed>> $data
      * @param array<string, DTO\DecoderType>   $decoderTypes
      *

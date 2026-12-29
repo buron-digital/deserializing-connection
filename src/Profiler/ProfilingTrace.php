@@ -20,7 +20,7 @@ final class ProfilingTrace implements Trace
      * Only the first items of a generator are kept, as the trace would otherwise keep all items in memory until the end of the request.
      * Generators are used to iterate over a lot of items without keeping them in memory (e.g. by clearing the entity manager in between).
      */
-    public const int MAX_RECORDED_DENORMALIZED_ITEMS = 100;
+    public const int MAX_RECORDED_ITEMS = 100;
 
     /** @var array<self::STAGE_*, mixed> */
     public private(set) array $stages = [];
@@ -30,12 +30,14 @@ final class ProfilingTrace implements Trace
 
     public private(set) ?\Throwable $exception = null;
 
-    /** Number of items of a generator that were denormalized, but not recorded (see MAX_RECORDED_DENORMALIZED_ITEMS). */
-    public private(set) int $numberOfOmittedDenormalizedItems = 0;
+    /**
+     * Number of items of a generator that went through a stage, but were not recorded (see MAX_RECORDED_ITEMS).
+     *
+     * @var array<self::STAGE_*, int>
+     */
+    public private(set) array $numberOfOmittedItems = [];
 
     private int $lastRecordedAt;
-
-    private int $denormalizedItemsDurationInNanoseconds = 0;
 
     /**
      * @param array<string, mixed>                $configuration
@@ -82,28 +84,28 @@ final class ProfilingTrace implements Trace
         $this->lastRecordedAt = hrtime(true);
     }
 
-    /**
-     * The durations of all items are summed up, also of the items that aren't recorded.
-     *
-     * @psalm-suppress MixedArrayAssignment The stage is only filled through this method in case of generators
-     */
+    #[\Override]
+    public function addRawItem(array $rawItem): void
+    {
+        $this->addItem(self::STAGE_RAW, $rawItem);
+    }
+
+    #[\Override]
+    public function addDecodedItem(array $decodedItem): void
+    {
+        $this->addItem(self::STAGE_DECODED, $decodedItem);
+    }
+
+    #[\Override]
+    public function addTransformedItem(array $transformedItem): void
+    {
+        $this->addItem(self::STAGE_TRANSFORMED, $transformedItem);
+    }
+
     #[\Override]
     public function addDenormalizedItem(object $denormalizedItem): void
     {
-        $now = hrtime(true);
-
-        /** @var list<object> $recordedItems */
-        $recordedItems = $this->stages[self::STAGE_DENORMALIZED] ?? [];
-        if (count($recordedItems) < self::MAX_RECORDED_DENORMALIZED_ITEMS) {
-            $this->stages[self::STAGE_DENORMALIZED][] = $denormalizedItem;
-        } else {
-            ++$this->numberOfOmittedDenormalizedItems;
-        }
-
-        $this->denormalizedItemsDurationInNanoseconds += $now - $this->lastRecordedAt;
-        $this->stageDurationsInNanoseconds[self::STAGE_DENORMALIZED] = $this->denormalizedItemsDurationInNanoseconds;
-
-        $this->lastRecordedAt = $now;
+        $this->addItem(self::STAGE_DENORMALIZED, $denormalizedItem);
     }
 
     #[\Override]
@@ -121,6 +123,35 @@ final class ProfilingTrace implements Trace
 
         $this->stages[$stage] = $result;
         $this->stageDurationsInNanoseconds[$stage] = $now - $this->lastRecordedAt;
+
+        $this->lastRecordedAt = $now;
+    }
+
+    /**
+     * The durations of all items are summed up, also of the items that aren't recorded.
+     *
+     * @param self::STAGE_* $stage
+     *
+     * @psalm-suppress MixedArrayAssignment The stage only contains a list in case of generators
+     */
+    private function addItem(string $stage, array | object $item): void
+    {
+        $now = hrtime(true);
+
+        /** @var list<array|object> $recordedItems */
+        $recordedItems = $this->stages[$stage] ?? [];
+        if (count($recordedItems) < self::MAX_RECORDED_ITEMS) {
+            $this->stages[$stage][] = $item;
+        } else {
+            $this->numberOfOmittedItems[$stage] = ($this->numberOfOmittedItems[$stage] ?? 0) + 1;
+        }
+
+        $duration = $now - $this->lastRecordedAt;
+        if (isset($this->stageDurationsInNanoseconds[$stage])) {
+            $this->stageDurationsInNanoseconds[$stage] += $duration;
+        } else {
+            $this->stageDurationsInNanoseconds[$stage] = $duration;
+        }
 
         $this->lastRecordedAt = $now;
     }

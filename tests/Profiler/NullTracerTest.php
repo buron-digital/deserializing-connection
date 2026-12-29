@@ -42,6 +42,9 @@ final class NullTracerTest extends TestCase
         $trace->recordTransformedResult(['id' => 5]);
         $trace->recordDenormalizedResult(UserId::generateRandom());
         $trace->startItemDenormalization();
+        $trace->addRawItem(['id' => '5']);
+        $trace->addDecodedItem(['id' => 5]);
+        $trace->addTransformedItem(['id' => 5]);
         $trace->addDenormalizedItem(UserId::generateRandom());
         $trace->recordException(new \RuntimeException('Failed'));
 

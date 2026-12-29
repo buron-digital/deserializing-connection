@@ -77,7 +77,7 @@ final class DeserializingConnectionDataCollectorTest extends ConnectionTestCase
         self::assertSame([ProfilingTrace::STAGE_RAW, ProfilingTrace::STAGE_DENORMALIZED], array_keys($successfulTraceData['stages']));
         self::assertSame(['id' => (string) $userId], $successfulTraceData['stages'][ProfilingTrace::STAGE_RAW]->getValue(true));
         self::assertInstanceOf(Data::class, $successfulTraceData['stages'][ProfilingTrace::STAGE_DENORMALIZED]);
-        self::assertSame(0, $successfulTraceData['numberOfOmittedDenormalizedItems']);
+        self::assertSame([], $successfulTraceData['numberOfOmittedItems']);
         self::assertNull($successfulTraceData['exception']);
         self::assertNull($successfulTraceData['exceptionClass']);
         self::assertNull($successfulTraceData['exceptionMessage']);
@@ -95,7 +95,7 @@ final class DeserializingConnectionDataCollectorTest extends ConnectionTestCase
     }
 
     #[Test]
-    public function late_collect_contains_number_of_omitted_denormalized_items(): void
+    public function late_collect_contains_number_of_omitted_items(): void
     {
         // -- Arrange
         $trace = $this->tracer->startTrace(
@@ -105,7 +105,7 @@ final class DeserializingConnectionDataCollectorTest extends ConnectionTestCase
             [],
             [],
         );
-        for ($i = 0; $i < ProfilingTrace::MAX_RECORDED_DENORMALIZED_ITEMS + 2; ++$i) {
+        for ($i = 0; $i < ProfilingTrace::MAX_RECORDED_ITEMS + 2; ++$i) {
             $trace->addDenormalizedItem(UserId::generateRandom());
         }
 
@@ -114,8 +114,8 @@ final class DeserializingConnectionDataCollectorTest extends ConnectionTestCase
 
         // -- Assert
         $traceData = $this->dataCollector->getTraces()[0];
-        self::assertCount(ProfilingTrace::MAX_RECORDED_DENORMALIZED_ITEMS, $traceData['stages'][ProfilingTrace::STAGE_DENORMALIZED]);
-        self::assertSame(2, $traceData['numberOfOmittedDenormalizedItems']);
+        self::assertCount(ProfilingTrace::MAX_RECORDED_ITEMS, $traceData['stages'][ProfilingTrace::STAGE_DENORMALIZED]);
+        self::assertSame([ProfilingTrace::STAGE_DENORMALIZED => 2], $traceData['numberOfOmittedItems']);
     }
 
     #[Test]

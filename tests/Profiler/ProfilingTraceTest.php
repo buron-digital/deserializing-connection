@@ -28,7 +28,7 @@ final class ProfilingTraceTest extends TestCase
         self::assertSame([], $trace->stages);
         self::assertSame([], $trace->stageDurationsInNanoseconds);
         self::assertNull($trace->exception);
-        self::assertSame(0, $trace->numberOfOmittedDenormalizedItems);
+        self::assertSame([], $trace->numberOfOmittedItems);
     }
 
     #[Test]
@@ -72,6 +72,34 @@ final class ProfilingTraceTest extends TestCase
     }
 
     /**
+     * The query is recorded without rows before the items are added.
+     */
+    #[Test]
+    public function add_items_works_for_all_stages(): void
+    {
+        // -- Arrange
+        $trace = self::trace();
+        $userId = UserId::generateRandom();
+
+        // -- Act
+        usleep(20_000);
+        $trace->recordRawResult([]);
+        $trace->addRawItem(['id' => '1']);
+        $trace->addDecodedItem(['id' => 1]);
+        $trace->addTransformedItem(['id' => 2]);
+        $trace->addDenormalizedItem($userId);
+
+        // -- Assert
+        self::assertSame([
+            ProfilingTrace::STAGE_RAW => [['id' => '1']],
+            ProfilingTrace::STAGE_DECODED => [['id' => 1]],
+            ProfilingTrace::STAGE_TRANSFORMED => [['id' => 2]],
+            ProfilingTrace::STAGE_DENORMALIZED => [$userId],
+        ], $trace->stages);
+        self::assertDurationBetween(20_000_000, 50_000_000, $trace->stageDurationsInNanoseconds[ProfilingTrace::STAGE_RAW]);
+    }
+
+    /**
      * Only the first items are kept, so that the trace doesn't keep all items of a generator in memory.
      */
     #[Test]
@@ -95,7 +123,7 @@ final class ProfilingTraceTest extends TestCase
         self::assertSame([
             ProfilingTrace::STAGE_DENORMALIZED => $recordedItems,
         ], $trace->stages);
-        self::assertSame(2, $trace->numberOfOmittedDenormalizedItems);
+        self::assertSame([ProfilingTrace::STAGE_DENORMALIZED => 2], $trace->numberOfOmittedItems);
     }
 
     /**
@@ -106,7 +134,7 @@ final class ProfilingTraceTest extends TestCase
     {
         // -- Arrange
         $trace = self::trace();
-        for ($i = 0; $i < ProfilingTrace::MAX_RECORDED_DENORMALIZED_ITEMS; ++$i) {
+        for ($i = 0; $i < ProfilingTrace::MAX_RECORDED_ITEMS; ++$i) {
             $trace->addDenormalizedItem(UserId::generateRandom());
         }
 

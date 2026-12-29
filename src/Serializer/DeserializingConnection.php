@@ -502,8 +502,11 @@ final readonly class DeserializingConnection
     }
 
     /**
-     * The trace is started when the generator is started. The denormalized items are added to the trace one after another while the
-     * generator is consumed.
+     * Fetches, decodes, transforms and denormalizes the rows one after another while the generator is consumed, so that only a single row is
+     * kept in memory. Therefore, an exception due to an invalid row is only thrown when the row is reached.
+     *
+     * The trace is started when the generator is started. The items are added to the trace one after another while the generator is
+     * consumed.
      *
      * @template T of object
      *
@@ -534,33 +537,25 @@ final readonly class DeserializingConnection
         try {
             $resultTransformerDTOs = new DTO\ResultTransformers($resultTransformers);
 
-            /** @var list<array> $result */
-            $result = $this->decodingConnection->fetchAllAssociative(
+            $rows = $this->decodingConnection->iterateAssociative(
                 $sql,
                 $parameters,
                 $parameterTypes,
                 $decoderTypes,
-                trace: $trace,
+                $trace,
             );
 
-            // Without result transformers, there is no need to iterate through all rows.
-            if ($resultTransformers !== []) {
-                foreach ($result as &$resultItem) {
+            foreach ($rows as $row) {
+                if ($resultTransformers !== []) {
                     $this->resultTransformerRunner->runTransformations(
-                        result: $resultItem,
+                        result: $row,
                         resultTransformers: $resultTransformerDTOs,
                     );
                 }
-                unset($resultItem);
-            }
 
-            $trace->recordTransformedResult($result);
+                $trace->addTransformedItem($row);
 
-            foreach ($result as $item) {
-                $trace->startItemDenormalization();
-
-                /** @var T $denormalizedItem */
-                $denormalizedItem = $this->typedDenormalizer->denormalize($item, $class);
+                $denormalizedItem = $this->typedDenormalizer->denormalize($row, $class);
 
                 $trace->addDenormalizedItem($denormalizedItem);
 
