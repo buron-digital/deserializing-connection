@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+- `DeserializingConnection->findGenerator` fetches, decodes, transforms and denormalizes the rows one after another while the generator is consumed, instead of loading all rows first. PHP only keeps a single row in memory and the first object is available considerably faster. An exception due to an invalid row (e.g. from a decoder type or a result transformer) is therefore only thrown when the row is reached, not before the first object is yielded anymore.
+- The profiler only keeps the first 100 items of a generator for every step (raw, decoded, transformed and denormalized), not only for the denormalized objects. The panel shows for every step how many items were omitted. For this, `addRawItem`, `addDecodedItem` and `addTransformedItem` were added to the `Trace` interface and `ProfilingTrace->numberOfOmittedDenormalizedItems` was replaced with `ProfilingTrace->numberOfOmittedItems`. This is only relevant if you use the profiler classes directly.
+- Marked everything that isn't meant to be used outside of the bundle as `@internal`: The profiler and dependency injection classes, `ResultTransformers` and `ResultTransformerKey`. They can change in any version.
+- Decoder types on the first level and values that already have the correct type are decoded considerably faster.
+- Fixed decoder types `FLOAT` and `NULLABLE_FLOAT` rounding values that are already a float to the `precision` of PHP (14 digits by default) and converting infinite values to `false`. They are now returned as they are.
+- `DeserializingConnection->findArray` doesn't iterate through the rows for the result transformers anymore when there are none.
+
 ## 2.0.1
 
 - Fixed `ResultSetMappingConnection` failing with `Cannot traverse an already closed generator` when a generator is used as a parameter without a type and its items are resolved by the ORM (entities, backed enums, arrays or traversables). Traversables are now only iterated once and always passed on as a list of their items. Their keys aren't passed on anymore, which doesn't change the query.

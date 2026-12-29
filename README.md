@@ -2,7 +2,7 @@
 
 Write plain SQL, get typed DTOs back. One method call executes the query, decodes the database values (like JSON or booleans) and denormalizes the result into your read models through the Symfony serializer – without an ORM, without hydration code and without losing any type information.
 
-[![Latest Stable Version](https://img.shields.io/badge/stable-2.0.1-blue)](https://packagist.org/packages/buron-digital/deserializing-connection)
+[![Latest Stable Version](https://img.shields.io/badge/stable-2.1.0-blue)](https://packagist.org/packages/buron-digital/deserializing-connection)
 [![PHP Version Require](https://img.shields.io/badge/php-8.5|8.6-5b5d95)](https://packagist.org/packages/buron-digital/deserializing-connection)
 [![codecov](https://codecov.io/gh/buron-digital/deserializing-connection/branch/main/graph/badge.svg?token=BL0JKZYLBG)](https://codecov.io/gh/buron-digital/deserializing-connection)
 ![Packagist Downloads](https://img.shields.io/packagist/dt/buron-digital/deserializing-connection)
@@ -217,7 +217,9 @@ $usersById = $this->deserializingConnection->findArray(
 );
 ```
 
-`findGenerator` yields the objects one after another. The query is only executed when the generator is consumed.
+`findGenerator` yields the objects one after another. The query is only executed when the generator is consumed. The rows are fetched, decoded, transformed and denormalized one after another, so PHP only keeps a single row in memory. Therefore, an exception due to an invalid row is only thrown when the row is reached.
+
+By default, the PostgreSQL driver still buffers the raw result of the query outside the memory limit of PHP. For very large results, this can be disabled with the driver option `PDO::ATTR_PREFETCH => 0` on a separate connection. With it, no other query should be executed on the same connection while the generator is consumed.
 
 #### Unused results
 
@@ -390,7 +392,7 @@ When the Symfony profiler is enabled (through `symfony/web-profiler-bundle`), ev
 - The raw result, the result after decoding, the result after the result transformers and the denormalized objects, each with the duration of the step.
 - The configuration (class, decoder types, result transformers), the query duration, the location of the usage and a potential exception including the step in which it happened.
 
-For generators, only the first 100 denormalized objects are kept for the panel, so that the profiler doesn't keep all objects in memory until the end of the request (which would prevent clearing the entity manager from freeing memory with the `ResultSetMappingConnection`). The panel shows how many objects were omitted. The duration includes the time of all objects.
+For generators, only the first 100 items of every step are kept for the panel, so that the profiler doesn't keep all items in memory until the end of the request (which would prevent clearing the entity manager from freeing memory with the `ResultSetMappingConnection`). The panel shows how many items were omitted. The duration includes the time of all items.
 
 As the ORM executes the query and hydrates the entities in one step, the usages of the `ResultSetMappingConnection` contain a single step "Query and hydration" with the entities and the duration of both. Its duration is part of the total time, but not of the query time.
 

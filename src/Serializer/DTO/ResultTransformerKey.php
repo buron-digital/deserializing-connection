@@ -28,6 +28,8 @@ namespace BuronDigital\DeserializingConnection\Serializer\DTO;
  * The key is the same whether the transformation happens through a `getOne` or a `getArray` method. On the `getArray` method the key is
  * relevant from the first level of the array, meaning it's not necessary to start the key like "*.user.projects.*.name". Using a "*" at the
  * start or the end of the key is not allowed.
+ *
+ * @internal
  */
 final readonly class ResultTransformerKey
 {

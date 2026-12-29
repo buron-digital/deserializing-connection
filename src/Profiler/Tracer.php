@@ -11,6 +11,8 @@ use Doctrine\DBAL\Types\Type;
 /**
  * Starts a trace for every usage of the DeserializingConnection or DecodingConnection. The traces are used to show the single steps of
  * every usage in the Symfony profiler.
+ *
+ * @internal
  */
 interface Tracer
 {

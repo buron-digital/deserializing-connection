@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace BuronDigital\DeserializingConnection\Profiler;
 
+/**
+ * @internal
+ */
 final readonly class NullTrace implements Trace
 {
     #[\Override]
@@ -28,6 +31,21 @@ final readonly class NullTrace implements Trace
 
     #[\Override]
     public function startItemDenormalization(): void
+    {
+    }
+
+    #[\Override]
+    public function addRawItem(array $rawItem): void
+    {
+    }
+
+    #[\Override]
+    public function addDecodedItem(array $decodedItem): void
+    {
+    }
+
+    #[\Override]
+    public function addTransformedItem(array $transformedItem): void
     {
     }
 

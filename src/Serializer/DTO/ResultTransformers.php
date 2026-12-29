@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace BuronDigital\DeserializingConnection\Serializer\DTO;
 
 /**
+ * @internal
+ *
  * @template-implements \IteratorAggregate<int, ResultTransformer>
  */
 final readonly class ResultTransformers implements \IteratorAggregate

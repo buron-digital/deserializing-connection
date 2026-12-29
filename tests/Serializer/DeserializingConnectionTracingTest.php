@@ -402,11 +402,32 @@ final class DeserializingConnectionTracingTest extends ConnectionTestCase
         ], $trace->stages);
     }
 
+    #[Test]
+    public function find_generator_without_result_is_traced(): void
+    {
+        // -- Act
+        $companies = $this->deserializingConnection->findGenerator(
+            sql: self::COMPANIES_SQL,
+            class: Company::class,
+            parameters: [
+                'pattern' => 'Missing%',
+            ],
+        );
+        iterator_to_array($companies);
+
+        // -- Assert
+        $trace = $this->onlyTrace();
+        self::assertSame([
+            ProfilingTrace::STAGE_RAW => [],
+        ], $trace->stages);
+        self::assertArrayHasKey(ProfilingTrace::STAGE_RAW, $trace->stageDurationsInNanoseconds);
+    }
+
     /**
-     * The time in which the generator is paused must not be part of the denormalization duration.
+     * The time in which the generator is paused must not be part of the duration of any stage.
      */
     #[Test]
-    public function find_generator_measures_only_denormalization_of_items(): void
+    public function find_generator_measures_only_processing_of_items(): void
     {
         // -- Act
         $companies = $this->deserializingConnection->findGenerator(
@@ -417,12 +438,12 @@ final class DeserializingConnectionTracingTest extends ConnectionTestCase
             ],
         );
         foreach ($companies as $company) {
-            usleep(20_000);
+            usleep(100_000);
         }
 
         // -- Assert
         $trace = $this->onlyTrace();
-        self::assertLessThan(20_000_000, $trace->stageDurationsInNanoseconds[ProfilingTrace::STAGE_DENORMALIZED]);
+        self::assertLessThan(100_000_000, array_sum($trace->stageDurationsInNanoseconds));
     }
 
     /**

@@ -11,6 +11,8 @@ use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Collects the traces of all usages within a request. Only used when the Symfony profiler is available.
+ *
+ * @internal
  */
 final class ProfilingTracer implements Tracer, ResetInterface
 {

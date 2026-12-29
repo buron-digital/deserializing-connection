@@ -938,6 +938,55 @@ final class DeserializingConnectionTest extends ConnectionTestCase
         self::assertEquals($expectedUsers, $usersResult);
     }
 
+    /**
+     * Every row is only decoded, transformed and denormalized when it's reached. As the rows are fetched one after another, other queries
+     * must still be possible in between.
+     */
+    #[Test]
+    public function find_generator_processes_rows_one_after_another(): void
+    {
+        // -- Arrange
+        $transformedNames = [];
+
+        // -- Act
+        $companies = $this->deserializingConnection->findGenerator(
+            sql: <<<'SQL'
+                SELECT *
+                FROM (
+                    VALUES
+                        ('3a3fe751-b621-4baa-a0f1-41b660ca877b', 'Stark Industries'),
+                        ('8d6d4c4b-5a5b-4d55-9d3b-3e1c4d5e6f70', 'Wayne Enterprises')
+                ) AS companies("companyId", name)
+                SQL,
+            class: Company::class,
+            resultTransformers: [
+                DTO\ResultTransformer::toTransform(
+                    key: 'name',
+                    denormalizeResultToClass: null,
+                    transformer: static function (string $name) use (&$transformedNames): string {
+                        $transformedNames[] = $name;
+
+                        return $name;
+                    },
+                    isTransformedResultNormalized: false,
+                ),
+            ],
+        );
+
+        // -- Assert
+        self::assertSame('Stark Industries', $companies->current()?->name);
+        self::assertSame(['Stark Industries'], $transformedNames);
+
+        self::assertSame(1, $this->connection->fetchOne('SELECT 1'));
+
+        $companies->next();
+        self::assertSame('Wayne Enterprises', $companies->current()?->name);
+        self::assertSame(['Stark Industries', 'Wayne Enterprises'], $transformedNames);
+
+        $companies->next();
+        self::assertFalse($companies->valid());
+    }
+
     #[Test]
     public function find_one_works_with_nested_decoder_types(): void
     {

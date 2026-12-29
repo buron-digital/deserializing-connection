@@ -13,6 +13,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 /**
  * The traces are only collected when the Symfony profiler is available and profiling isn't disabled through the configuration. Otherwise,
  * the null tracer is used, and the profiler services are removed.
+ *
+ * @internal
  */
 final readonly class ProfilerPass implements CompilerPassInterface
 {
